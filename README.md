@@ -77,6 +77,9 @@ Under `forgejo_storage_dir`:
 `podman-auto-update.timer` pulls new images for every container with
 `AutoUpdate=registry`. Image tags follow a major version (`17-rootless`,
 `18`, `v1.40-latest`), so updates within it arrive automatically.
+[Renovate](https://docs.renovatebot.com/) opens pull requests for new major
+versions. PostgreSQL majors wait on the Dependency Dashboard, since they need
+a dump and restore.
 
 A drop-in makes `podman-auto-update.service` require `forgejo-backup.service`:
 if the database backup fails, no image is updated. This applies to every
@@ -113,7 +116,8 @@ data moves over as a dump:
 systemctl --user stop forgejo-pod.service
 podman exec forgejo-db pg_dump --username=forgejo --format=custom forgejo > forgejo.dump
 systemctl --user stop forgejo-database-pod.service
-# Change the Image= tag in forgejo-db.container, deploy it, then:
+# Change the Image= tag in forgejo-db.container (the Renovate pull request does
+# this), deploy it, then:
 systemctl --user daemon-reload
 systemctl --user start forgejo-database-pod.service
 podman exec -i forgejo-db pg_restore --username=forgejo --dbname=forgejo --no-owner < forgejo.dump
