@@ -1,0 +1,125 @@
+- name: Setup Forgejo quadlet
+  hosts: all
+  become: false
+
+  tasks:
+  - name: Populate service facts
+    ansible.builtin.service_facts:
+
+  - name: Resolve the settings
+    ansible.builtin.set_fact:
+      forgejo_storage_dir: "{{ forgejo_storage_dir | default(ansible_facts['env']['HOME'] ~ '/storage/forgejo') }}"
+      forgejo_https_port: "{{ forgejo_https_port | default(3000) }}"
+      forgejo_ssh_port: "{{ forgejo_ssh_port | default(2222) }}"
+
+  - name: Resolve the root URL
+    ansible.builtin.set_fact:
+      forgejo_root_url: "{{ forgejo_root_url | default('https://' ~ forgejo_domain ~ ':' ~ forgejo_https_port ~ '/') }}"
+    when: forgejo_domain is defined
+
+  - name: Check the settings
+    ansible.builtin.assert:
+      that:
+      - forgejo_domain is defined
+      - forgejo_storage_dir is abs
+      fail_msg: "Set forgejo_domain, and give forgejo_storage_dir as an absolute path (got '{{ forgejo_storage_dir }}')"
+
+  - name: Open ports in firewalld
+    become: true
+    become_user: root
+    ansible.posix.firewalld:
+      port: "{{ item }}/tcp"
+      permanent: true
+      immediate: true
+      state: enabled
+    loop:
+    - "{{ forgejo_https_port }}"
+    - "{{ forgejo_ssh_port }}"
+    when:
+    - services['firewalld.service'] is defined
+    - services['firewalld.service']['state'] == 'running'
+
+  - name: Create a podman secret for the database password
+    containers.podman.podman_secret:
+      name: forgejo-db-password
+      state: present
+      skip_existing: true
+      data: "{{ lookup('community.general.random_string', special=false, length=24) }}"
+
+  - name: Create the required directories
+    ansible.builtin.file:
+      path: "{{ item }}"
+      state: directory
+      mode: '0755'
+    loop:
+    - "{{ forgejo_storage_dir }}"
+    - "{{ forgejo_storage_dir }}/backup"
+    - "{{ forgejo_storage_dir }}/bin"
+    - "{{ forgejo_storage_dir }}/certs"
+    - "{{ forgejo_storage_dir }}/data"
+    - "{{ forgejo_storage_dir }}/db"
+    - "{{ forgejo_storage_dir }}/envoy"
+
+  - name: Create the directories for the systemd and Quadlet files
+    ansible.builtin.file:
+      path: "~/.config/{{ item.path }}"
+      state: directory
+      mode: '0755'
+    loop: "{{ lookup('community.general.filetree', playbook_dir ~ '/.config/', wantlist=True) }}"
+    loop_control:
+      label: "{{ item.path }}"
+    when: item.state == 'directory'
+
+  - name: Install the systemd and Quadlet files
+    ansible.builtin.template:
+      src: "{{ item.src }}"
+      dest: "~/.config/{{ item.path }}"
+      mode: '0644'
+    loop: "{{ lookup('community.general.filetree', playbook_dir ~ '/.config/', wantlist=True) }}"
+    loop_control:
+      label: "{{ item.path }}"
+    when: item.state == 'file'
+
+  - name: Copy the backup script
+    ansible.builtin.copy:
+      src: forgejo/bin/backup.sh
+      dest: "{{ forgejo_storage_dir }}/bin/backup.sh"
+      mode: '0755'
+
+  - name: Copy envoy config
+    ansible.builtin.copy:
+      src: forgejo/envoy/forgejo-envoy-config.yaml
+      dest: "{{ forgejo_storage_dir }}/envoy/forgejo-envoy-config.yaml"
+      mode: '0644'
+
+  - name: Create EnvironmentFile
+    ansible.builtin.template:
+      src: forgejo.env.j2
+      dest: "{{ forgejo_storage_dir }}/forgejo.env"
+      mode: '0644'
+
+  - name: Run daemon reload to make Quadlet create the service files
+    ansible.builtin.systemd:
+      scope: user
+      daemon_reload: true
+
+  - name: Start the Forgejo database pod
+    ansible.builtin.systemd:
+      name: forgejo-database-pod
+      scope: user
+      state: restarted
+      enabled: true
+
+  - name: Start the Forgejo pod
+    ansible.builtin.systemd:
+      name: forgejo-pod
+      scope: user
+      state: restarted
+      enabled: true
+
+  - name: Start the Forgejo backup timer
+    ansible.builtin.systemd:
+      name: forgejo-backup.timer
+      scope: user
+      state: started
+      enabled: true

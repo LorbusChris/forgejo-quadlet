@@ -1,0 +1,16 @@
+[Unit]
+Description=Forgejo database backup
+After=forgejo-db.service
+Wants=forgejo-db.service
+
+[Service]
+Type=oneshot
+Environment=FORGEJO_DIR={{ forgejo_storage_dir }}
+Environment=BACKUP_DIR={{ forgejo_storage_dir }}/backup
+ExecStart={{ forgejo_storage_dir }}/bin/backup.sh
+# Type=oneshot disables the start timeout by default; the dump takes seconds,
+# so anything approaching this is a hang.
+TimeoutStartSec=1800
+
+# No [Install] section on purpose: forgejo-backup.timer starts it nightly, and
+# podman-auto-update.service's Requires= pulls it in before each update.

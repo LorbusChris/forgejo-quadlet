@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Forgejo database backup
+
+[Timer]
+# Ahead of a host-level file backup that picks up the backup directory.
+OnCalendar=*-*-* 04:15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

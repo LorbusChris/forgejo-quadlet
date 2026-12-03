@@ -1,0 +1,6 @@
+[Unit]
+Description=Forgejo network
+
+[Network]
+NetworkName=forgejo
+Label=app=forgejo

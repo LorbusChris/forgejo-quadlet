@@ -1,0 +1,12 @@
+[Unit]
+Description=Forgejo database pod
+
+[Pod]
+PodName=forgejo-database
+# The postgres image runs as UID/GID 999. Mapping them to the host user keeps
+# the database directory owned by that user.
+UserNS=keep-id:uid=999,gid=999
+Network=forgejo.network
+
+[Install]
+WantedBy=default.target

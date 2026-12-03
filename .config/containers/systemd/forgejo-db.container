@@ -1,0 +1,27 @@
+[Unit]
+Description=Forgejo PostgreSQL container
+
+[Container]
+ContainerName=forgejo-db
+Image=docker.io/library/postgres:18
+AutoUpdate=registry
+Environment=POSTGRES_USER=forgejo
+Environment=POSTGRES_DB=forgejo
+Secret=forgejo-db-password,type=env,target=POSTGRES_PASSWORD
+# PostgreSQL 18 and later keep their data in <major>/docker below this mount,
+# so a new major version initializes beside the old one instead of over it.
+Volume={{ forgejo_storage_dir }}/db:/var/lib/postgresql:Z
+# Report ready only once PostgreSQL accepts connections, so forgejo-server
+# (After=forgejo-db.service) does not start against a database still booting.
+HealthCmd=pg_isready --username=forgejo --dbname=forgejo
+HealthInterval=10s
+HealthStartPeriod=60s
+Notify=healthy
+# No PublishPort: Forgejo reaches the database as 'forgejo-db:5432' over the
+# forgejo podman network. For admin access use `podman exec -it forgejo-db psql`.
+Network=forgejo.network
+Pod=forgejo-database.pod
+
+[Service]
+Restart=always
+TimeoutStartSec=900

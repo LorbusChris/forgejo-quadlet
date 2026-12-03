@@ -1,0 +1,14 @@
+[Unit]
+Description=Forgejo pod
+After=forgejo-database-pod.service
+Wants=forgejo-database-pod.service
+
+[Pod]
+PodName=forgejo
+# The rootless forgejo image runs as UID/GID 1000 (git). Mapping them to the
+# host user keeps the data directory owned by that user.
+UserNS=keep-id:uid=1000,gid=1000
+Network=forgejo.network
+
+[Install]
+WantedBy=default.target

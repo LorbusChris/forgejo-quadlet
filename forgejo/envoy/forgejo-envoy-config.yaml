@@ -1,0 +1,57 @@
+static_resources:
+  listeners:
+  - name: forgejo_server_listener
+    address:
+      socket_address:
+        address: 0.0.0.0
+        port_value: 3000
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: ingress_http
+          codec_type: AUTO
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+          route_config:
+            name: forgejo_server_route
+            virtual_hosts:
+            - name: forgejo_server_service
+              domains: ["*"]
+              routes:
+              - match:
+                  prefix: "/"
+                route:
+                  cluster: forgejo_server
+                  # Not an idle timeout -- this caps the whole request including
+                  # the body, so a clone, push or LFS transfer slower than the
+                  # limit would get a 504 regardless of progress. Disabled.
+                  timeout: 0s
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context:
+            tls_certificates:
+            - certificate_chain:
+                filename: /etc/envoy-certificates/certificate.pem
+              private_key:
+                filename: /etc/envoy-certificates/certificate.key
+  clusters:
+  - name: forgejo_server
+    # TCP connect timeout, not a request timeout: fail fast if Forgejo is down.
+    connect_timeout: 5s
+    type: STRICT_DNS
+    lb_policy: ROUND_ROBIN
+    load_assignment:
+      cluster_name: forgejo_server
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: forgejo-server
+                port_value: 3000

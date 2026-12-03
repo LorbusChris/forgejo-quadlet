@@ -1,0 +1,27 @@
+[Unit]
+Description=Forgejo server container
+Wants=forgejo-db.service
+After=forgejo-db.service
+StartLimitIntervalSec=90
+StartLimitBurst=2
+
+[Container]
+ContainerName=forgejo-server
+Image=codeberg.org/forgejo/forgejo:17-rootless
+AutoUpdate=registry
+# FORGEJO__section__KEY variables are written into app.ini at start.
+EnvironmentFile={{ forgejo_storage_dir }}/forgejo.env
+Secret=forgejo-db-password,type=env,target=FORGEJO__database__PASSWD
+# Everything lives here: repositories, LFS, attachments, and app.ini under
+# custom/conf/ (the image's GITEA_APP_INI). /etc/gitea is not used.
+Volume={{ forgejo_storage_dir }}/data:/var/lib/gitea:Z
+Volume=/etc/localtime:/etc/localtime:ro
+# Forgejo's built-in SSH server listens on 2222. It is published directly;
+# Envoy only terminates TLS for HTTP.
+PublishPort={{ forgejo_ssh_port }}:2222
+Network=forgejo.network
+Pod=forgejo.pod
+
+[Service]
+Restart=always
+RestartSec=5
