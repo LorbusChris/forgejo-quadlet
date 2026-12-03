@@ -67,7 +67,7 @@ Under `forgejo_storage_dir`:
 | Path | Content |
 | --- | --- |
 | `data/` | Forgejo's `/var/lib/gitea`: repositories, LFS objects, attachments, and `custom/conf/app.ini` |
-| `db/` | PostgreSQL, one `<major>/docker` directory per major version |
+| `db/` | PostgreSQL's data directory |
 | `backup/` | Database dumps, see below |
 | `certs/`, `envoy/` | TLS certificate and Envoy config |
 | `forgejo.env` | Settings passed to Forgejo, rendered from `templates/forgejo.env.j2` |
@@ -76,7 +76,7 @@ Under `forgejo_storage_dir`:
 
 `podman-auto-update.timer` pulls new images for every container with
 `AutoUpdate=registry`. Image tags follow a major version (`17-rootless`,
-`18`, `v1.40-latest`), so updates within it arrive automatically.
+`16`, `v1.40-latest`), so updates within it arrive automatically.
 [Renovate](https://docs.renovatebot.com/) opens pull requests for new major
 versions. PostgreSQL majors wait on the Dependency Dashboard, since they need
 a dump and restore.
@@ -109,13 +109,15 @@ systemctl --user start forgejo-pod.service
 
 ## Upgrading PostgreSQL to a new major version
 
-A new major version initializes an empty cluster beside the old one, so the
-data moves over as a dump:
+The repo uses PostgreSQL 16, the version Forgejo tests against
+(Forgejo itself requires 14 or later). A new major version cannot read the old
+data directory, so the data moves over as a dump into a fresh one:
 
 ```bash
 systemctl --user stop forgejo-pod.service
 podman exec forgejo-db pg_dump --username=forgejo --format=custom forgejo > forgejo.dump
 systemctl --user stop forgejo-database-pod.service
+mv <forgejo_storage_dir>/db <forgejo_storage_dir>/db-old && mkdir <forgejo_storage_dir>/db
 # Change the Image= tag in forgejo-db.container (the Renovate pull request does
 # this), deploy it, then:
 systemctl --user daemon-reload
@@ -124,7 +126,11 @@ podman exec -i forgejo-db pg_restore --username=forgejo --dbname=forgejo --no-ow
 systemctl --user start forgejo-pod.service
 ```
 
-Once Forgejo works, remove the old `db/<old major>/` directory.
+From PostgreSQL 18 on, the image keeps its data in `/var/lib/postgresql/<major>/docker`,
+so moving to 18 or later also changes the `Volume=` target in
+`forgejo-db.container` to `/var/lib/postgresql`.
+
+Once Forgejo works, remove `db-old`.
 
 ## Actions runner
 
