@@ -121,3 +121,41 @@ systemctl --user start forgejo-pod.service
 ```
 
 Once Forgejo works, remove the old `db/<old major>/` directory.
+
+## Actions runner
+
+The runner runs as its own user, with that user's podman: workflow jobs can
+reach their own containers, but not Forgejo's or the database's. The files are
+in `runner/`. The runner reaches Forgejo through `forgejo_root_url`, so it can
+also run on another host.
+
+As root on the runner host:
+
+```bash
+useradd -m -s /sbin/nologin -c "Forgejo Actions runner" forgejo-runner
+# useradd assigns subordinate UID/GID ranges on most distributions; check
+# /etc/subuid and /etc/subgid, or add them with usermod --add-subuids/--add-subgids.
+loginctl enable-linger forgejo-runner
+systemctl --user -M forgejo-runner@ enable --now podman.socket podman-auto-update.timer
+install -d -o forgejo-runner -g forgejo-runner -m 0700 \
+  ~forgejo-runner/data ~forgejo-runner/.config/containers/systemd
+install -o forgejo-runner -g forgejo-runner -m 0644 \
+  runner/.config/containers/systemd/* ~forgejo-runner/.config/containers/systemd/
+```
+
+Create a registration token in Forgejo (Site administration, Actions,
+Runners), then register the runner and write its configuration:
+
+```bash
+runner() {
+  sudo -u forgejo-runner XDG_RUNTIME_DIR=/run/user/$(id -u forgejo-runner) \
+    podman run --rm --userns=keep-id:uid=1000,gid=1000 -w /data \
+    -v ~forgejo-runner/data:/data:Z code.forgejo.org/forgejo/runner:13 forgejo-runner "$@"
+}
+runner register --no-interactive --instance https://git.example.com:3000 \
+  --token <token> --name <runner name> \
+  --labels docker:docker://data.forgejo.org/oci/node:20-bullseye
+runner generate-config | sudo -u forgejo-runner tee ~forgejo-runner/data/runner.yaml > /dev/null
+systemctl --user -M forgejo-runner@ daemon-reload
+systemctl --user -M forgejo-runner@ start forgejo-runner.service
+```

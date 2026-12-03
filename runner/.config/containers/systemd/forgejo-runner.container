@@ -1,0 +1,28 @@
+[Unit]
+Description=Forgejo Actions runner
+
+[Container]
+ContainerName=forgejo-runner
+Image=code.forgejo.org/forgejo/runner:13
+AutoUpdate=registry
+AddDevice=/dev/fuse
+SeccompProfile=unconfined
+SecurityLabelDisable=true
+Entrypoint=forgejo-runner
+Exec=--config /data/runner.yaml daemon
+Volume=%h/data:/data
+# The runner user's own podman socket: workflow jobs run as containers of this
+# user only, out of reach of the Forgejo and database containers.
+Volume=%t/podman/podman.sock:/var/run/docker.sock
+UserNS=keep-id:uid=1000,gid=1000
+# A bridge network of its own. With rootless podman's default network mode the
+# container shares the host's address, and connecting to the Forgejo instance
+# on the same host could loop back into the container.
+Network=forgejo-runner.network
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

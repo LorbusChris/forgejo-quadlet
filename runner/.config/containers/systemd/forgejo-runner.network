@@ -1,0 +1,5 @@
+[Unit]
+Description=Forgejo Actions runner network
+
+[Network]
+NetworkName=forgejo-runner
