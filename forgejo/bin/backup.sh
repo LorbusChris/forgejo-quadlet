@@ -18,6 +18,10 @@
 
 set -euo pipefail
 
+# The dump holds password hashes and tokens, app.ini the install secrets and
+# the database password: keep everything this writes private.
+umask 077
+
 BACKUP_DIR="${BACKUP_DIR:-$HOME/storage/forgejo/backup}"
 FORGEJO_DIR="${FORGEJO_DIR:-$HOME/storage/forgejo}"
 DB_CONTAINER="${DB_CONTAINER:-forgejo-db}"
@@ -47,7 +51,7 @@ podman exec "$DB_CONTAINER" \
 # app.ini holds the secrets Forgejo generated at install time (SECRET_KEY,
 # INTERNAL_TOKEN, ...); the database is not usable without them.
 echo "==> copying app.ini"
-cp -a "$FORGEJO_DIR/data/custom/conf/app.ini" "$dest/app.ini"
+install -m 0600 "$FORGEJO_DIR/data/custom/conf/app.ini" "$dest/app.ini"
 
 trap - ERR
 

@@ -53,12 +53,17 @@
       mode: '0755'
     loop:
     - "{{ forgejo_storage_dir }}"
-    - "{{ forgejo_storage_dir }}/backup"
     - "{{ forgejo_storage_dir }}/bin"
     - "{{ forgejo_storage_dir }}/certs"
     - "{{ forgejo_storage_dir }}/data"
     - "{{ forgejo_storage_dir }}/db"
     - "{{ forgejo_storage_dir }}/envoy"
+
+  - name: Create the backup directory, readable only by the user
+    ansible.builtin.file:
+      path: "{{ forgejo_storage_dir }}/backup"
+      state: directory
+      mode: '0700'
 
   - name: Create the directories for the systemd and Quadlet files
     ansible.builtin.file:
