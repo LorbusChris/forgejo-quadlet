@@ -97,14 +97,30 @@ Back up `forgejo_storage_dir` off the host, `data/` and `backup/` included.
 Back up the podman secrets too (`~/.local/share/containers/storage/secrets`):
 they hold the database password.
 
-To restore a backup:
+To restore a backup, restore the dump into an empty database. A newer Forgejo,
+for example after an automatic update, has tables and foreign keys the older
+dump doesn't know, and `pg_restore --clean` can't drop them: the restore fails,
+and the database is not restored.
 
 ```bash
 systemctl --user stop forgejo-pod.service
+podman exec forgejo-db dropdb --username=forgejo --force forgejo
+podman exec forgejo-db createdb --username=forgejo forgejo
 podman exec -i forgejo-db pg_restore --username=forgejo --dbname=forgejo \
-  --clean --if-exists --no-owner < <forgejo_storage_dir>/backup/<timestamp>/forgejo-db.dump
+  --no-owner < <forgejo_storage_dir>/backup/<timestamp>/forgejo-db.dump
 cp <forgejo_storage_dir>/backup/<timestamp>/app.ini <forgejo_storage_dir>/data/custom/conf/app.ini
 systemctl --user start forgejo-pod.service
+```
+
+Started like this, a newer Forgejo migrates the restored database forward
+again. To go back to the Forgejo version the backup came from instead, do this
+before the last command. A newer version may have converted the search indexes
+to a format the older one can't read; Forgejo rebuilds them on start.
+
+```bash
+rm -rf <forgejo_storage_dir>/data/indexers
+# set Image= in ~/.config/containers/systemd/forgejo-server.container to the backup's tag
+systemctl --user daemon-reload
 ```
 
 ## Upgrading PostgreSQL to a new major version
