@@ -1,3 +1,7 @@
+# SDS, which loads the TLS certificate, needs a node identity.
+node:
+  id: forgejo-envoy
+  cluster: forgejo
 static_resources:
   listeners:
   - name: forgejo_server_listener
@@ -35,11 +39,15 @@ static_resources:
         typed_config:
           "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
           common_tls_context:
-            tls_certificates:
-            - certificate_chain:
-                filename: /etc/envoy-certificates/certificate.pem
-              private_key:
-                filename: /etc/envoy-certificates/certificate.key
+            # Loaded through SDS, so Envoy reloads the certificate when a new
+            # one is moved into /etc/envoy-certificates (see the README).
+            # Certificates listed here directly are only read at startup.
+            tls_certificate_sds_secret_configs:
+            - name: server_certificate
+              sds_config:
+                path_config_source:
+                  path: /etc/envoy/sds.yaml
+                resource_api_version: V3
   clusters:
   - name: forgejo_server
     # TCP connect timeout, not a request timeout: fail fast if Forgejo is down.

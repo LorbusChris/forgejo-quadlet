@@ -10,6 +10,7 @@ AutoUpdate=registry
 Environment=ENVOY_UID=0
 Volume={{ forgejo_storage_dir }}/certs:/etc/envoy-certificates:z,ro
 Volume={{ forgejo_storage_dir }}/envoy/forgejo-envoy-config.yaml:/etc/envoy/envoy.yaml:z,ro
+Volume={{ forgejo_storage_dir }}/envoy/forgejo-envoy-sds.yaml:/etc/envoy/sds.yaml:z,ro
 PublishPort={{ forgejo_https_port }}:3000
 Network=forgejo.network
 Pod=forgejo.pod

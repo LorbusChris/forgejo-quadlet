@@ -91,11 +91,14 @@
       dest: "{{ forgejo_storage_dir }}/bin/backup.sh"
       mode: '0755'
 
-  - name: Copy envoy config
+  - name: Copy the envoy config and its certificate (SDS) config
     ansible.builtin.copy:
-      src: forgejo/envoy/forgejo-envoy-config.yaml
-      dest: "{{ forgejo_storage_dir }}/envoy/forgejo-envoy-config.yaml"
+      src: "forgejo/envoy/{{ item }}"
+      dest: "{{ forgejo_storage_dir }}/envoy/{{ item }}"
       mode: '0644'
+    loop:
+    - forgejo-envoy-config.yaml
+    - forgejo-envoy-sds.yaml
 
   - name: Create EnvironmentFile
     ansible.builtin.template:
